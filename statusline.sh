@@ -3,6 +3,10 @@
 
 input=$(cat)
 
+# printf "%.1f" czyta liczby wg locale: przy pl_PL "23.5" to błąd (separator to przecinek)
+unset LC_ALL
+export LC_NUMERIC=C
+
 # Pola z JSON
 session_id=$(echo "$input" | jq -r '.session_id // ""')
 cwd=$(echo "$input" | jq -r '.workspace.current_dir // .cwd // ""')
