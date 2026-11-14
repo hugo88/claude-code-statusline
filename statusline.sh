@@ -15,13 +15,18 @@ effort=$(echo "$input" | jq -r '.effort.level // ""')
 used_pct=$(echo "$input" | jq -r '.context_window.used_percentage // 0')
 ctx_size=$(echo "$input" | jq -r '.context_window.context_window_size // 0')
 used_tokens=$(echo "$input" | jq -r '.context_window.total_input_tokens // 0')
-out_tokens=$(echo "$input" | jq -r '.context_window.total_output_tokens // 0')
+# Cache ostatniego wywołania API: read = ciepły (trafienie), creation = zimny (zapis do cache)
+cache_warm=$(echo "$input" | jq -r '.context_window.current_usage.cache_read_input_tokens // 0')
+cache_cold=$(echo "$input" | jq -r '.context_window.current_usage.cache_creation_input_tokens // 0')
 cost_usd=$(echo "$input" | jq -r '.cost.total_cost_usd // 0')
 duration_ms=$(echo "$input" | jq -r '.cost.total_duration_ms // 0')
 rl_5h_pct=$(echo "$input" | jq -r '.rate_limits.five_hour.used_percentage // ""')
 rl_5h_reset=$(echo "$input" | jq -r '.rate_limits.five_hour.resets_at // ""')
 rl_7d_pct=$(echo "$input" | jq -r '.rate_limits.seven_day.used_percentage // ""')
 rl_7d_reset=$(echo "$input" | jq -r '.rate_limits.seven_day.resets_at // ""')
+
+cache_ttl=$(echo "$input" | jq -r '.prompt_cache.ttl // ""')
+cache_expires=$(echo "$input" | jq -r '.prompt_cache.expires_at // ""')
 
 [ -z "$cwd" ] && cwd=$(pwd)
 
@@ -103,31 +108,36 @@ printf "\033[2;36m⌐ %s/%s\033[0m" "$user_host" "$today"
 [ -n "$cwd_disp" ] && printf " | \033[0;34m %s\033[0m" "$cwd_disp"
 printf "\n"
 
-# ── Linia 3: Czas | Koszt | Tokeny | Skill ───────────────────────────────
+# ── Linia 3: Czas | Koszt | Cache ────────────────────────────────────────
 duration_min=0
 [ "$duration_ms" -gt 0 ] && duration_min=$(( duration_ms / 60000 ))
 
 cost_fmt=$(awk -v c="$cost_usd" 'BEGIN { printf "%.2f", c }')
-total_tokens=$(( used_tokens + out_tokens ))
-total_fmt=$(fmt_tokens "$total_tokens")
 
-printf "Session: \033[2;37m%dm\033[0m | Cost: \033[0;32m\$%s\033[0m | Total: \033[2;37m%s\033[0m" \
-  "$duration_min" "$cost_fmt" "$total_fmt"
+printf "Session: \033[2;37m%dm\033[0m | Cost: \033[0;32m\$%s\033[0m" "$duration_min" "$cost_fmt"
+
+if [ $(( cache_warm + cache_cold )) -gt 0 ]; then
+  printf " | Cache: \033[0;31mwarm %s\033[0m / \033[0;34mcold %s\033[0m" \
+    "$(fmt_tokens "$cache_warm")" "$(fmt_tokens "$cache_cold")"
+fi
+
+# Ile zostało do wygaśnięcia cache (Claude Code podaje TTL i expires_at w prompt_cache)
+if [ -n "$cache_expires" ] && [ "$cache_expires" -gt 0 ] 2>/dev/null; then
+  if [ "$cache_expires" -gt "$(date +%s)" ]; then
+    printf " | TTL %s: \033[0;32m%s\033[0m" "$cache_ttl" "$(fmt_countdown "$cache_expires")"
+  else
+    printf " | TTL %s: \033[0;31mexpired\033[0m" "$cache_ttl"
+  fi
+fi
 
 printf "\n"
 
-# ── Linia 4: Rate limity ──────────────────────────────────────────────────
-if [ -n "$rl_5h_pct" ]; then
-  printf "Session: \033[0;33m%.1f%%\033[0m" "$rl_5h_pct"
-
-  [ -n "$rl_7d_pct" ] && printf " | Weekly: \033[0;33m%.1f%%\033[0m" "$rl_7d_pct"
-
-  if [ -n "$rl_7d_reset" ] && [ "$rl_7d_reset" != "null" ] && [ "$rl_7d_reset" -gt 0 ] 2>/dev/null; then
-    printf " | Weekly Reset: \033[2;37m%s\033[0m" "$(fmt_countdown "$rl_7d_reset")"
-  fi
-
-  if [ -n "$rl_5h_reset" ] && [ "$rl_5h_reset" != "null" ] && [ "$rl_5h_reset" -gt 0 ] 2>/dev/null; then
-    printf " | 5h Reset: \033[2;37m%s\033[0m" "$(fmt_countdown "$rl_5h_reset")"
-  fi
-  printf "\n"
+# ── Linia 4: Rate limity (każde okno może przyjść osobno albo wcale) ─────
+parts=()
+[ -n "$rl_5h_pct" ] && parts+=("$(printf '5h: \033[0;33m%.1f%%\033[0m' "$rl_5h_pct")")
+[ -n "$rl_7d_pct" ] && parts+=("$(printf 'Weekly: \033[0;33m%.1f%%\033[0m' "$rl_7d_pct")")
+[ "$rl_7d_reset" -gt 0 ] 2>/dev/null && parts+=("$(printf 'Weekly Reset: \033[2;37m%s\033[0m' "$(fmt_countdown "$rl_7d_reset")")")
+[ "$rl_5h_reset" -gt 0 ] 2>/dev/null && parts+=("$(printf '5h Reset: \033[2;37m%s\033[0m' "$(fmt_countdown "$rl_5h_reset")")")
+if [ ${#parts[@]} -gt 0 ]; then
+  printf '%s' "${parts[0]}"; printf ' | %s' "${parts[@]:1}"; printf '\n'
 fi
