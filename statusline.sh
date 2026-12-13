@@ -12,8 +12,9 @@ session_id=$(echo "$input" | jq -r '.session_id // ""')
 cwd=$(echo "$input" | jq -r '.workspace.current_dir // .cwd // ""')
 model=$(echo "$input" | jq -r '.model.display_name // ""')
 effort=$(echo "$input" | jq -r '.effort.level // ""')
+# context_window_size bywa fałszywe (1M przy faktycznym oknie 400k), więc go nie pokazujemy;
+# used_percentage liczy Claude Code od prawdziwego okna
 used_pct=$(echo "$input" | jq -r '.context_window.used_percentage // 0')
-ctx_size=$(echo "$input" | jq -r '.context_window.context_window_size // 0')
 used_tokens=$(echo "$input" | jq -r '.context_window.total_input_tokens // 0')
 # Cache ostatniego wywołania API: read = ciepły (trafienie), creation = zimny (zapis do cache)
 cache_warm=$(echo "$input" | jq -r '.context_window.current_usage.cache_read_input_tokens // 0')
@@ -73,10 +74,9 @@ elif [ "$pct_int" -ge 50 ]; then ctx_col='\033[0;33m'
 else ctx_col='\033[2;37m'; fi
 
 used_fmt=$(fmt_tokens "$used_tokens")
-ctx_fmt=$(fmt_tokens "$ctx_size")
 
 printf '%b' "$rec"
-printf "Context: [${ctx_col}%s\033[0m] %s/%s (%d%%)" "$bar" "$used_fmt" "$ctx_fmt" "$pct_int"
+printf "Context: [${ctx_col}%s\033[0m] %s (%d%%)" "$bar" "$used_fmt" "$pct_int"
 [ -n "$model" ] && printf " | Model: \033[0;36m%s\033[0m" "$model"
 [ -n "$effort" ] && printf " | Thinking: \033[0;33m%s\033[0m" "$effort"
 printf "\n"

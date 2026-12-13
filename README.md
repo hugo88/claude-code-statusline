@@ -7,7 +7,7 @@ Wieloliniowa [statusline](https://code.claude.com/docs/en/statusline) do Claude 
 ## Jak wygląda
 
 ```
-Context: [████████████░░░░░░░░░░░░░░░░░░] 420k/1.0M (42%) | Model: Opus 5.5 | Thinking: high
+Context: [████████████░░░░░░░░░░░░░░░░░░] 168k (42%) | Model: Opus 5.5 | Thinking: high
 ⌐ jan.laptop/2026-10-09 | # main |  .../projekty/sklep
 Session: 31m | Cost: $3.46 | Cache: warm 410k / cold 8k | TTL 1h: 42m
 5h: 23.5% | Weekly: 61.0% | Weekly Reset: 2d 7hr 33m | 5h Reset: 2hr 1m
@@ -15,7 +15,7 @@ Session: 31m | Cost: $3.46 | Cache: warm 410k / cold 8k | TTL 1h: 42m
 
 | Linia | Co pokazuje |
 |---|---|
-| 1 | Pasek kontekstu (szary, od 50% żółty, od 80% czerwony), zużyte / dostępne tokeny, model, poziom myślenia |
+| 1 | Pasek kontekstu (szary, od 50% żółty, od 80% czerwony), zużyte tokeny i procent okna (`used_percentage` od Claude Code; `context_window_size` pomijamy, bo bywa fałszywe), model, poziom myślenia |
 | 2 | `użytkownik.host/data`, gałąź git (albo skrót commita), dwa ostatnie człony katalogu |
 | 3 | Czas sesji, koszt w USD; cache ostatniego wywołania API: `warm` = tokeny odczytane z cache, `cold` = tokeny do niego zapisane; `TTL` = ile zostało, zanim cache wygaśnie (pole `prompt_cache` z Claude Code), po czasie czerwone `expired` |
 | 4 | Zużycie limitu 5h i tygodniowego, czas do resetu; każde okno pokazuje się tylko, gdy Claude Code je podaje, a bez limitów (np. klucz API) linia znika |
